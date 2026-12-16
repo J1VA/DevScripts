@@ -21,12 +21,12 @@ if [[ -z "$var_firefox_vnc_password" ]]; then
     exit 1
   fi
   while true; do
-    read -r -s -p "${TAB3}Choose a VNC password (6-8 characters): " var_firefox_vnc_password
+    read -r -s -p "${TAB3}Choose a VNC password (6-8 ASCII characters, no spaces): " var_firefox_vnc_password
     echo
     read -r -s -p "${TAB3}Repeat the VNC password: " var_firefox_vnc_password_confirm
     echo
-    if [[ ! "$var_firefox_vnc_password" =~ ^.{6,8}$ ]]; then
-      msg_warn "The password must be between 6 and 8 characters."
+    if [[ ! "$var_firefox_vnc_password" =~ ^[!-~]{6,8}$ ]]; then
+      msg_warn "The password must be 6-8 ASCII characters without spaces."
       continue
     fi
     if [[ "$var_firefox_vnc_password" != "$var_firefox_vnc_password_confirm" ]]; then
@@ -37,12 +37,12 @@ if [[ -z "$var_firefox_vnc_password" ]]; then
   done
   unset var_firefox_vnc_password_confirm
 fi
-if [[ ! "$var_firefox_vnc_password" =~ ^.{6,8}$ ]]; then
-  msg_error "var_firefox_vnc_password must be between 6 and 8 characters."
+if [[ ! "$var_firefox_vnc_password" =~ ^[!-~]{6,8}$ ]]; then
+  msg_error "var_firefox_vnc_password must be 6-8 ASCII characters without spaces."
   exit 1
 fi
-if [[ ! "$var_firefox_vnc_geometry" =~ ^[0-9]+x[0-9]+$ ]]; then
-  msg_error "var_firefox_vnc_geometry must use WIDTHxHEIGHT format, for example 1920x1080."
+if [[ ! "$var_firefox_vnc_geometry" =~ ^([0-9]+)x([0-9]+)$ ]] || ((BASH_REMATCH[1] < 640 || BASH_REMATCH[1] > 7680 || BASH_REMATCH[2] < 480 || BASH_REMATCH[2] > 4320)); then
+  msg_error "var_firefox_vnc_geometry must be WIDTHxHEIGHT between 640x480 and 7680x4320."
   exit 1
 fi
 
@@ -55,6 +55,8 @@ $STD apt install -y \
   dbus-x11 \
   fonts-dejavu-core \
   fonts-liberation \
+  fonts-noto-core \
+  fonts-noto-color-emoji \
   libegl1 \
   libgl1-mesa-dri \
   vainfo \
@@ -73,14 +75,20 @@ msg_ok "Created Firefox User"
 setup_hwaccel firefox
 
 msg_info "Configuring VNC"
-printf '%s' "$var_firefox_vnc_password" | tigervncpasswd -f >/home/firefox/.config/tigervnc/passwd
-chmod 0600 /home/firefox/.config/tigervnc/passwd
+passwd_tmp=$(mktemp /home/firefox/.config/tigervnc/.passwd.XXXXXX)
+chown firefox:firefox "$passwd_tmp"
+chmod 0600 "$passwd_tmp"
+if ! printf '%s' "$var_firefox_vnc_password" | tigervncpasswd -f >"$passwd_tmp"; then
+  rm -f "$passwd_tmp"
+  msg_error "Could not generate the VNC password."
+  exit 1
+fi
+mv "$passwd_tmp" /home/firefox/.config/tigervnc/passwd
 cat <<EOF >/home/firefox/.config/tigervnc/config
 session=openbox
 geometry=$var_firefox_vnc_geometry
 depth=24
-alwaysshared
-securitytypes=vncauth,tlsvnc
+securitytypes=tlsvnc,vncauth
 localhost=no
 acceptcuttext
 sendcuttext
@@ -91,10 +99,25 @@ grep -q 'class="firefox\*"' /home/firefox/.config/openbox/rc.xml
 grep -q '<maximized>yes</maximized>' /home/firefox/.config/openbox/rc.xml
 cat <<'EOF' >/home/firefox/.config/openbox/autostart
 #!/bin/sh
-tigervncconfig -nowin &
 while true; do
-  MOZ_CRASHREPORTER_DISABLE=1 MOZ_X11_EGL=1 firefox-esr
+  tigervncconfig -nowin
   sleep 2
+done &
+delay=2
+while true; do
+  started=$(date +%s)
+  MOZ_CRASHREPORTER_DISABLE=1 MOZ_X11_EGL=1 firefox-esr
+  elapsed=$(($(date +%s) - started))
+  if [ "$elapsed" -ge 60 ]; then
+    delay=2
+  fi
+  sleep "$delay"
+  if [ "$elapsed" -lt 60 ] && [ "$delay" -lt 30 ]; then
+    delay=$((delay * 2))
+    if [ "$delay" -gt 30 ]; then
+      delay=30
+    fi
+  fi
 done &
 EOF
 chmod 0755 /home/firefox/.config/openbox/autostart
@@ -107,6 +130,16 @@ msg_ok "Configured VNC"
 
 msg_info "Starting VNC Service"
 systemctl enable -q --now 'tigervncserver@:1.service'
+for _ in {1..15}; do
+  if systemctl is-active --quiet 'tigervncserver@:1.service' && (exec 3<>/dev/tcp/127.0.0.1/5901) 2>/dev/null; then
+    break
+  fi
+  sleep 1
+done
+if ! systemctl is-active --quiet 'tigervncserver@:1.service' || ! (exec 3<>/dev/tcp/127.0.0.1/5901) 2>/dev/null; then
+  msg_error "VNC service did not start listening on port 5901."
+  exit 1
+fi
 msg_ok "Started VNC Service"
 
 motd_ssh

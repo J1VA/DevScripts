@@ -40,7 +40,7 @@ function update_script() {
   case $CHOICE in
   1)
     msg_info "Updating Debian"
-    $STD apt update
+    apt_update_safe
     $STD apt -o Dpkg::Options::="--force-confold" full-upgrade -y
     msg_ok "Updated Debian"
     msg_info "Restarting VNC Service"
@@ -51,19 +51,37 @@ function update_script() {
       sleep 1
     done
     pkill -KILL -u firefox || true
+    for _ in {1..5}; do
+      pgrep -u firefox >/dev/null || break
+      sleep 1
+    done
+    if pgrep -u firefox >/dev/null; then
+      msg_error "Firefox processes did not stop. VNC was not restarted."
+      exit 1
+    fi
     systemctl start 'tigervncserver@:1.service'
+    for _ in {1..15}; do
+      if systemctl is-active --quiet 'tigervncserver@:1.service' && (exec 3<>/dev/tcp/127.0.0.1/5901) 2>/dev/null; then
+        break
+      fi
+      sleep 1
+    done
+    if ! systemctl is-active --quiet 'tigervncserver@:1.service' || ! (exec 3<>/dev/tcp/127.0.0.1/5901) 2>/dev/null; then
+      msg_error "VNC service did not start listening on port 5901."
+      exit 1
+    fi
     msg_ok "Restarted VNC Service"
     msg_ok "Updated successfully!"
     exit
     ;;
   2)
     while true; do
-      read -r -s -p "${TAB3}Choose a new VNC password (6-8 characters): " var_firefox_vnc_password
+      read -r -s -p "${TAB3}Choose a new VNC password (6-8 ASCII characters, no spaces): " var_firefox_vnc_password
       echo
       read -r -s -p "${TAB3}Repeat the new VNC password: " var_firefox_vnc_password_confirm
       echo
-      if [[ ! "$var_firefox_vnc_password" =~ ^.{6,8}$ ]]; then
-        msg_warn "The VNC password must be between 6 and 8 characters."
+      if [[ ! "$var_firefox_vnc_password" =~ ^[!-~]{6,8}$ ]]; then
+        msg_warn "The VNC password must be 6-8 ASCII characters without spaces."
         continue
       fi
       if [[ "$var_firefox_vnc_password" != "$var_firefox_vnc_password_confirm" ]]; then
@@ -74,10 +92,17 @@ function update_script() {
     done
     unset var_firefox_vnc_password_confirm
     msg_info "Changing VNC Password"
-    printf '%s' "$var_firefox_vnc_password" | tigervncpasswd -f >/home/firefox/.config/tigervnc/passwd
+    passwd_tmp=$(mktemp /home/firefox/.config/tigervnc/.passwd.XXXXXX)
+    chown firefox:firefox "$passwd_tmp"
+    chmod 0600 "$passwd_tmp"
+    if ! printf '%s' "$var_firefox_vnc_password" | tigervncpasswd -f >"$passwd_tmp"; then
+      rm -f "$passwd_tmp"
+      unset var_firefox_vnc_password
+      msg_error "Could not generate the new VNC password. The old password was kept."
+      exit 1
+    fi
     unset var_firefox_vnc_password
-    chown firefox:firefox /home/firefox/.config/tigervnc/passwd
-    chmod 0600 /home/firefox/.config/tigervnc/passwd
+    mv "$passwd_tmp" /home/firefox/.config/tigervnc/passwd
     systemctl stop 'tigervncserver@:1.service'
     pkill -TERM -u firefox || true
     for _ in {1..10}; do
@@ -85,13 +110,45 @@ function update_script() {
       sleep 1
     done
     pkill -KILL -u firefox || true
+    for _ in {1..5}; do
+      pgrep -u firefox >/dev/null || break
+      sleep 1
+    done
+    if pgrep -u firefox >/dev/null; then
+      msg_error "Firefox processes did not stop. VNC was not restarted."
+      exit 1
+    fi
     systemctl start 'tigervncserver@:1.service'
+    for _ in {1..15}; do
+      if systemctl is-active --quiet 'tigervncserver@:1.service' && (exec 3<>/dev/tcp/127.0.0.1/5901) 2>/dev/null; then
+        break
+      fi
+      sleep 1
+    done
+    if ! systemctl is-active --quiet 'tigervncserver@:1.service' || ! (exec 3<>/dev/tcp/127.0.0.1/5901) 2>/dev/null; then
+      msg_error "VNC service did not start listening on port 5901."
+      exit 1
+    fi
     msg_ok "Changed VNC Password"
+    msg_ok "Updated successfully!"
     exit
     ;;
   esac
   exit
 }
+
+if [[ -n "${mode:-}" && -z "$var_firefox_vnc_password" ]]; then
+  msg_error "var_firefox_vnc_password is required for unattended installs."
+  exit 64
+fi
+if [[ -n "$var_firefox_vnc_password" && ! "$var_firefox_vnc_password" =~ ^[!-~]{6,8}$ ]]; then
+  msg_error "var_firefox_vnc_password must be 6-8 ASCII characters without spaces."
+  exit 64
+fi
+if [[ ! "$var_firefox_vnc_geometry" =~ ^([0-9]+)x([0-9]+)$ ]] || ((BASH_REMATCH[1] < 640 || BASH_REMATCH[1] > 7680 || BASH_REMATCH[2] < 480 || BASH_REMATCH[2] > 4320)); then
+  msg_error "var_firefox_vnc_geometry must be WIDTHxHEIGHT between 640x480 and 7680x4320."
+  exit 64
+fi
 
 start
 build_container
@@ -99,4 +156,5 @@ description
 
 msg_ok "Completed Successfully!\n"
 echo -e "${CREATING}${GN}${APP} setup has been successfully initialized!${CL}"
-echo -e "${INFO}${YW}Connect with a VNC viewer to:${CL} ${GATEWAY}${BGN}${IP}:5901${CL}"
+echo -e "${INFO}${YW}Access it using the following URL:${CL}"
+echo -e "${GATEWAY}${BGN}${IP}:5901${CL}"

@@ -1,8 +1,8 @@
 {
     "app_vars": [
         {
-            "help": "Leave empty to be asked during installation. Required for unattended installs.",
-            "label": "VNC Password (6-8 characters)",
+            "help": "6-8 ASCII characters without spaces. Leave empty to be asked during installation. Required for unattended installs.",
+            "label": "VNC Password (6-8 ASCII characters, no spaces)",
             "name": "var_firefox_vnc_password",
             "required": false,
             "secret": true,
@@ -10,6 +10,7 @@
         },
         {
             "default": "1920x1080",
+            "help": "WIDTHxHEIGHT between 640x480 and 7680x4320.",
             "label": "VNC Resolution",
             "name": "var_firefox_vnc_geometry",
             "type": "text"
@@ -26,7 +27,7 @@
         "password": null,
         "username": null
     },
-    "description": "Firefox is a free and open-source web browser focused on privacy, speed and open web standards. This container provides a persistent Firefox ESR session that can be controlled remotely over VNC.",
+    "description": "Firefox is a free and open-source web browser focused on privacy, speed and open web standards. It provides tabbed browsing, tracking protection and support for modern web applications.",
     "documentation": "https://support.mozilla.org/en-US/products/firefox",
     "install_methods": [
         {
