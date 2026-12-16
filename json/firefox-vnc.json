@@ -1,0 +1,67 @@
+{
+    "app_vars": [
+        {
+            "help": "Leave empty to be asked during installation. Required for unattended installs.",
+            "label": "VNC Password (6-8 characters)",
+            "name": "var_firefox_vnc_password",
+            "required": false,
+            "secret": true,
+            "type": "password"
+        },
+        {
+            "default": "1920x1080",
+            "label": "VNC Resolution",
+            "name": "var_firefox_vnc_geometry",
+            "type": "text"
+        }
+    ],
+    "architectures": [
+        "amd64"
+    ],
+    "categories": [
+        0
+    ],
+    "date_created": "2026-12-15",
+    "default_credentials": {
+        "password": null,
+        "username": null
+    },
+    "description": "Firefox is a free and open-source web browser focused on privacy, speed and open web standards. This container provides a persistent Firefox ESR session that can be controlled remotely over VNC.",
+    "documentation": "https://support.mozilla.org/en-US/products/firefox",
+    "install_methods": [
+        {
+            "config_path": "/home/firefox/.config/tigervnc/config",
+            "resources": {
+                "cpu": 2,
+                "hdd": 8,
+                "os": "Debian",
+                "ram": 2048,
+                "version": "13"
+            },
+            "script": "ct/firefox-vnc.sh",
+            "type": "default"
+        }
+    ],
+    "interface_port": null,
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/firefox.webp",
+    "name": "Firefox-VNC",
+    "notes": [
+        {
+            "text": "Connect a VNC viewer to the container IP on port 5901 and enter the password chosen during installation. LAN access only: do not expose port 5901 to the internet.",
+            "type": "warning"
+        },
+        {
+            "text": "VNC does not carry Firefox audio. GPU passthrough is enabled by default when a supported GPU is available on the host; otherwise Firefox falls back to software rendering.",
+            "type": "info"
+        }
+    ],
+    "platforms": [
+        "pve"
+    ],
+    "privileged": false,
+    "repository": "https://github.com/mozilla-firefox/firefox",
+    "slug": "firefox-vnc",
+    "type": "ct",
+    "updateable": true,
+    "website": "https://www.mozilla.org/firefox/"
+}
