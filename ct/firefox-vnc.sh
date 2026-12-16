@@ -44,7 +44,14 @@ function update_script() {
     $STD apt -o Dpkg::Options::="--force-confold" full-upgrade -y
     msg_ok "Updated Debian"
     msg_info "Restarting VNC Service"
-    systemctl restart 'tigervncserver@:1.service'
+    systemctl stop 'tigervncserver@:1.service'
+    pkill -TERM -u firefox || true
+    for _ in {1..10}; do
+      pgrep -u firefox >/dev/null || break
+      sleep 1
+    done
+    pkill -KILL -u firefox || true
+    systemctl start 'tigervncserver@:1.service'
     msg_ok "Restarted VNC Service"
     msg_ok "Updated successfully!"
     exit
@@ -71,7 +78,14 @@ function update_script() {
     unset var_firefox_vnc_password
     chown firefox:firefox /home/firefox/.config/tigervnc/passwd
     chmod 0600 /home/firefox/.config/tigervnc/passwd
-    systemctl restart 'tigervncserver@:1.service'
+    systemctl stop 'tigervncserver@:1.service'
+    pkill -TERM -u firefox || true
+    for _ in {1..10}; do
+      pgrep -u firefox >/dev/null || break
+      sleep 1
+    done
+    pkill -KILL -u firefox || true
+    systemctl start 'tigervncserver@:1.service'
     msg_ok "Changed VNC Password"
     exit
     ;;
