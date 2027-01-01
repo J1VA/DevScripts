@@ -93,8 +93,27 @@ localhost=no
 acceptcuttext
 sendcuttext
 EOF
+cat <<'EOF' >/home/firefox/.config/tigervnc/xstartup
+#!/bin/sh
+test x"$SHELL" = x"" && SHELL=/bin/bash
+test x"$1" = x"" && set -- /usr/bin/openbox-session
+if test -r /etc/default/keyboard && test -x /usr/bin/setxkbmap; then
+  . /etc/default/keyboard
+  /usr/bin/setxkbmap \
+    -model "${XKBMODEL}" \
+    -layout "${XKBLAYOUT}" \
+    -variant "${XKBVARIANT}" \
+    "${XKBOPTIONS}"
+fi
+"$SHELL" -l <<XSESSION_EOF
+exec /etc/X11/Xsession "$@"
+XSESSION_EOF
+EOF
+chmod 0755 /home/firefox/.config/tigervnc/xstartup
 cp /etc/xdg/openbox/rc.xml /home/firefox/.config/openbox/rc.xml
+perl -0pi -e 's#(<desktops>.*?<number>)[0-9]+(</number>)#${1}1${2}#s' /home/firefox/.config/openbox/rc.xml
 sed -i 's#</applications>#    <application class="firefox*" role="browser">\n      <maximized>yes</maximized>\n      <decor>yes</decor>\n    </application>\n    <application class="Firefox*" role="browser">\n      <maximized>yes</maximized>\n      <decor>yes</decor>\n    </application>\n  </applications>#' /home/firefox/.config/openbox/rc.xml
+grep -q '<number>1</number>' /home/firefox/.config/openbox/rc.xml
 grep -q 'class="firefox\*"' /home/firefox/.config/openbox/rc.xml
 grep -q '<maximized>yes</maximized>' /home/firefox/.config/openbox/rc.xml
 cat <<'EOF' >/home/firefox/.config/openbox/autostart
