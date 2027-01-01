@@ -58,9 +58,7 @@ $STD apt install -y \
   fonts-noto-core \
   fonts-noto-color-emoji \
   libegl1 \
-  libgl1-mesa-dri \
-  vainfo \
-  x11-xserver-utils
+  libgl1-mesa-dri
 msg_ok "Installed Dependencies"
 
 msg_info "Creating Firefox User"
