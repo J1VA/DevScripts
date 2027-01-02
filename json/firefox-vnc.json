@@ -1,7 +1,7 @@
 {
     "app_vars": [
         {
-            "help": "6-8 ASCII characters without spaces. Leave empty to be asked during installation. Required for unattended installs.",
+            "help": "6-8 ASCII characters without spaces. Longer values are truncated to the first 8 characters. Leave empty to be asked during installation. Required for unattended installs.",
             "label": "VNC Password (6-8 ASCII characters, no spaces)",
             "name": "var_firefox_vnc_password",
             "required": false,

@@ -141,6 +141,10 @@ if [[ -n "${mode:-}" && -z "$var_firefox_vnc_password" ]]; then
   msg_error "var_firefox_vnc_password is required for unattended installs."
   exit 64
 fi
+if [[ "$var_firefox_vnc_password" =~ ^[!-~]{9,}$ ]]; then
+  msg_warn "var_firefox_vnc_password is longer than 8 characters. Only the first 8 will be used."
+  var_firefox_vnc_password="${var_firefox_vnc_password:0:8}"
+fi
 if [[ -n "$var_firefox_vnc_password" && ! "$var_firefox_vnc_password" =~ ^[!-~]{6,8}$ ]]; then
   msg_error "var_firefox_vnc_password must be 6-8 ASCII characters without spaces."
   exit 64
