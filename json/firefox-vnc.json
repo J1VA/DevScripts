@@ -45,7 +45,7 @@
     ],
     "interface_port": null,
     "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/firefox.webp",
-    "name": "Firefox-VNC",
+    "name": "Firefox VNC",
     "notes": [
         {
             "text": "Connect a VNC viewer to the container IP on port 5901 and enter the password chosen during installation. LAN access only: do not expose port 5901 to the internet.",
