@@ -137,6 +137,8 @@ function update_script() {
   exit
 }
 
+start
+
 if [[ -n "${mode:-}" && -z "$var_firefox_vnc_password" ]]; then
   msg_error "var_firefox_vnc_password is required for unattended installs."
   exit 64
@@ -154,7 +156,6 @@ if [[ ! "$var_firefox_vnc_geometry" =~ ^([0-9]+)x([0-9]+)$ ]] || ((BASH_REMATCH[
   exit 64
 fi
 
-start
 build_container
 description
 
